@@ -274,3 +274,87 @@ archiveDateClear?.addEventListener('click',()=>{
 });
 
 updateArchiveScorecard(false);
+
+// Conference standings filter (/standings/)
+const confBtns=document.querySelectorAll('.conf-btn');
+if(confBtns.length){
+  confBtns.forEach(btn=>btn.addEventListener('click',()=>{
+    const target=btn.dataset.confFilter||'all';
+    confBtns.forEach(b=>{
+      const active=b===btn;
+      b.classList.toggle('is-active',active);
+      b.setAttribute('aria-pressed',String(active));
+    });
+    document.querySelectorAll('.standings-conf').forEach(sec=>{
+      sec.hidden=target!=='all'&&sec.dataset.conf!==target;
+    });
+  }));
+}
+
+// 1-Click Community Poll ("Who Wins?") on matchup pages
+const pollBox=document.querySelector('#community-poll');
+if(pollBox){
+  const slug=pollBox.dataset.slug||'';
+  const awayName=pollBox.dataset.away||'Away';
+  const homeName=pollBox.dataset.home||'Home';
+  const voteKey=`pb_vote_${slug}`;
+  const totalEl=pollBox.querySelector('#poll-total');
+  const barAway=pollBox.querySelector('#poll-bar-away');
+  const barHome=pollBox.querySelector('#poll-bar-home');
+  const pctAwayEl=pollBox.querySelector('[data-pct="away"]');
+  const pctHomeEl=pollBox.querySelector('[data-pct="home"]');
+  const statusEl=pollBox.querySelector('#poll-status');
+  const pollBtns=[...pollBox.querySelectorAll('.poll-btn')];
+
+  const renderTally=(data,votedSide)=>{
+    const awayVotes=Number(data?.awayVotes||0);
+    const homeVotes=Number(data?.homeVotes||0);
+    const total=awayVotes+homeVotes;
+    const awayPct=total?Math.round((awayVotes/total)*100):50;
+    const homePct=total?100-awayPct:50;
+    if(totalEl)totalEl.textContent=`${total} ${total===1?'vote':'votes'}`;
+    if(barAway)barAway.style.width=`${awayPct}%`;
+    if(barHome)barHome.style.width=`${homePct}%`;
+    if(pctAwayEl)pctAwayEl.textContent=total?`${awayPct}%`:'Vote';
+    if(pctHomeEl)pctHomeEl.textContent=total?`${homePct}%`:'Vote';
+    pollBtns.forEach(b=>{
+      const picked=votedSide&&b.dataset.side===votedSide;
+      b.classList.toggle('is-voted',Boolean(picked));
+      b.disabled=Boolean(votedSide);
+    });
+    if(votedSide&&statusEl){
+      statusEl.textContent=`You voted for ${votedSide==='away'?awayName:homeName} (${awayName}: ${awayVotes} · ${homeName}: ${homeVotes}).`;
+    }
+  };
+
+  let savedSide='';
+  try{savedSide=localStorage.getItem(voteKey)||'';}catch{}
+  if(slug){
+    fetch(`/api/votes?slug=${encodeURIComponent(slug)}`)
+      .then(r=>r.ok?r.json():null)
+      .then(d=>{if(d?.ok)renderTally(d,savedSide);})
+      .catch(()=>{});
+  }
+
+  pollBtns.forEach(btn=>btn.addEventListener('click',async()=>{
+    if(savedSide||!slug)return;
+    const side=btn.dataset.side;
+    pollBtns.forEach(b=>{b.disabled=true;});
+    if(statusEl)statusEl.textContent='Recording your fan vote…';
+    try{
+      const res=await fetch('/api/votes',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({slug,side})
+      });
+      const data=await res.json();
+      if(!res.ok||!data?.ok)throw Error();
+      savedSide=side;
+      try{localStorage.setItem(voteKey,side);}catch{}
+      renderTally(data,side);
+    }catch{
+      pollBtns.forEach(b=>{b.disabled=false;});
+      if(statusEl)statusEl.textContent='Could not record your vote right now. Please try again.';
+    }
+  }));
+}

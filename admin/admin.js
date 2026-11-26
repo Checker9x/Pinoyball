@@ -84,6 +84,8 @@ const serpDescEl = document.getElementById('serp-preview-desc');
 const archivedCheckbox = document.getElementById('f-archived');
 const winnerSelect = document.getElementById('f-winner');
 const finalScoreInput = document.getElementById('f-final-score');
+const fetchScoreBtn = document.getElementById('btn-fetch-score');
+const fetchScoreStatus = document.getElementById('fetch-score-status');
 const submitBtn = document.getElementById('admin-submit');
 const resetBtn = document.getElementById('admin-reset');
 const downloadDataBtn = document.getElementById('btn-download-data');
@@ -143,6 +145,28 @@ function getSelectedLevel() {
 function setSelectedLevel(val) {
   const radio = form.querySelector(`input[name="level"][value="${CSS.escape(val)}"]`) || form.querySelector('input[name="level"]');
   if (radio) radio.checked = true;
+}
+
+function getSelectedPublishStatus() {
+  const checked = form.querySelector('input[name="publishStatus"]:checked');
+  return checked && checked.value === 'draft' ? 'draft' : 'published';
+}
+
+function setSelectedPublishStatus(val) {
+  const target = val === 'draft' ? 'draft' : 'published';
+  const radio = form.querySelector(`input[name="publishStatus"][value="${target}"]`);
+  if (radio) radio.checked = true;
+  updateSubmitLabel();
+}
+
+function updateSubmitLabel() {
+  if (!submitBtn) return;
+  const isDraft = getSelectedPublishStatus() === 'draft';
+  if (editingOriginalSlug) {
+    submitBtn.textContent = isDraft ? 'Update Draft (Private)' : 'Update Prediction & Publish';
+  } else {
+    submitBtn.textContent = isDraft ? 'Save as Draft (Private)' : 'Save Prediction & Publish';
+  }
 }
 
 function populateTeamSelects() {
@@ -231,6 +255,8 @@ function clearEditorialContentFields() {
   archivedCheckbox.checked = false;
   winnerSelect.value = '';
   finalScoreInput.value = '';
+  if (fetchScoreStatus) fetchScoreStatus.textContent = '';
+  setSelectedPublishStatus('published');
   updateSeoCounters();
   form.querySelectorAll('input, select, textarea').forEach(el => syncAria(el));
 }
@@ -505,8 +531,11 @@ function renderGamesTable() {
 
     const tdStatus = document.createElement('td');
     const pill = document.createElement('span');
-    pill.className = `pill ${g.archived ? 'neutral' : ''}`;
-    pill.textContent = g.archived ? `Archived · ${g.winner || 'Pending'}${g.finalScore ? ` (${g.finalScore})` : ''}` : 'Upcoming';
+    const isDraft = g.status === 'draft';
+    pill.className = `pill ${isDraft ? 'is-draft' : (g.archived ? 'neutral' : '')}`;
+    pill.textContent = isDraft
+      ? 'Draft (Hidden)'
+      : (g.archived ? `Archived · ${g.winner || 'Pending'}${g.finalScore ? ` (${g.finalScore})` : ''}` : 'Upcoming · Live');
     tdStatus.append(pill);
 
     const tdActions = document.createElement('td');
@@ -519,18 +548,43 @@ function renderGamesTable() {
     editBtn.textContent = 'Edit';
     editBtn.addEventListener('click', () => loadGameIntoForm(g, false, true));
 
+    if (isDraft) {
+      const pubBtn = document.createElement('button');
+      pubBtn.type = 'button';
+      pubBtn.className = 'button button-sm';
+      pubBtn.textContent = 'Publish';
+      pubBtn.addEventListener('click', async () => {
+        pubBtn.disabled = true;
+        try {
+          const msg = await persistSave({...g, status: 'published', updatedAt: new Date().toISOString()}, g.slug);
+          renderGamesTable();
+          renderDateMatchupCards(phtDateInput.value, dateMatchesState);
+          showStatus(msg, false);
+        } catch (err) {
+          showStatus(err.message, true);
+        } finally {
+          pubBtn.disabled = false;
+        }
+      });
+      actionsWrap.append(pubBtn);
+    }
+
     const gradeBtn = document.createElement('button');
     gradeBtn.type = 'button';
     gradeBtn.className = 'button button-sm btn-secondary';
     gradeBtn.textContent = g.archived ? 'Update Result' : 'Move to Archive';
     gradeBtn.addEventListener('click', () => loadGameIntoForm(g, true, true));
 
-    const viewLink = document.createElement('a');
-    viewLink.href = `${PUBLIC_BASE}/predictions/${g.slug}/`;
-    viewLink.target = '_blank';
-    viewLink.rel = 'noopener';
-    viewLink.className = 'tbl-link';
-    viewLink.textContent = 'View ↗';
+    actionsWrap.append(editBtn, gradeBtn);
+    if (!isDraft) {
+      const viewLink = document.createElement('a');
+      viewLink.href = `${PUBLIC_BASE}/predictions/${g.slug}/`;
+      viewLink.target = '_blank';
+      viewLink.rel = 'noopener';
+      viewLink.className = 'tbl-link';
+      viewLink.textContent = 'View ↗';
+      actionsWrap.append(viewLink);
+    }
 
     const delBtn = document.createElement('button');
     delBtn.type = 'button';
@@ -538,7 +592,7 @@ function renderGamesTable() {
     delBtn.textContent = 'Delete';
     delBtn.addEventListener('click', () => promptDeleteGame(g));
 
-    actionsWrap.append(editBtn, gradeBtn, viewLink, delBtn);
+    actionsWrap.append(delBtn);
     tdActions.append(actionsWrap);
 
     tr.append(thMatch, tdDate, tdPick, tdStatus, tdActions);
@@ -581,6 +635,8 @@ function loadGameIntoForm(g, jumpToArchive = false, reloadDateSchedule = true) {
   archivedCheckbox.checked = Boolean(g.archived);
   winnerSelect.value = g.winner || '';
   finalScoreInput.value = g.finalScore || '';
+  if (fetchScoreStatus) fetchScoreStatus.textContent = '';
+  setSelectedPublishStatus(g.status === 'draft' ? 'draft' : 'published');
 
   updateSeoCounters();
   if (reloadDateSchedule && gamePhtDate) {
@@ -692,6 +748,7 @@ function collectGameFromForm() {
     historySource: null,
     gameSource: null,
     sourceNote: '',
+    status: getSelectedPublishStatus(),
     archived: Boolean(archivedCheckbox.checked),
     winner: archivedCheckbox.checked ? winnerSelect.value : '',
     finalScore: archivedCheckbox.checked ? normalizeDash(finalScoreInput.value) : ''
@@ -714,8 +771,14 @@ async function persistSave(game, originalSlug) {
   const payload = await res.json();
   if (!res.ok || !payload.ok) throw new Error(payload.error || 'Failed to save prediction.');
   gamesState = payload.games;
+  if (game.status === 'draft') {
+    return payload.dbConnected
+      ? 'Saved as private Draft in Neon Postgres (hidden from public site & sitemap).'
+      : 'Saved as private Draft locally.';
+  }
+  const pingSuffix = payload.indexNow?.ok ? ' + IndexNow pinged!' : '';
   return payload.dbConnected
-    ? 'Saved prediction to Vercel Neon Postgres — live on Pinoy Ball!'
+    ? `Published prediction to Vercel Neon Postgres — live on Pinoy Ball${pingSuffix}`
     : 'Saved prediction locally and rebuilt the public preview!';
 }
 
@@ -928,6 +991,48 @@ phtDateInput?.addEventListener('input', onDateChanged);
 
 form?.querySelectorAll('input[name="level"]').forEach(r => {
   r.addEventListener('change', () => syncTeamDependentOptions(true));
+});
+form?.querySelectorAll('input[name="publishStatus"]').forEach(r => {
+  r.addEventListener('change', updateSubmitLabel);
+});
+
+fetchScoreBtn?.addEventListener('click', async () => {
+  const existing = editingOriginalSlug ? gamesState.find(x => x.slug === editingOriginalSlug) : null;
+  const espnId = selectedMatchMeta?.espnId || existing?.espnId || '';
+  const phtDate = phtDateInput.value;
+  const away = awaySelect.value;
+  const home = homeSelect.value;
+  if (!phtDate) {
+    if (fetchScoreStatus) fetchScoreStatus.textContent = 'Pick a Prediction Date (PHT) first.';
+    return;
+  }
+  fetchScoreBtn.disabled = true;
+  if (fetchScoreStatus) fetchScoreStatus.textContent = 'Checking official NBA final score…';
+  try {
+    const qs = new URLSearchParams({espnId, phtDate, away, home});
+    const res = await fetch(`${ADMIN_BASE}/api/final-score?${qs.toString()}`);
+    if (res.status === 401) {
+      window.location.assign(LOGIN_URL);
+      return;
+    }
+    const payload = await res.json();
+    if (!res.ok || !payload.ok) {
+      if (fetchScoreStatus) fetchScoreStatus.textContent = payload.error || 'Official final score is not available yet.';
+      return;
+    }
+    if (payload.winner && [...winnerSelect.options].some(o => o.value === payload.winner)) {
+      winnerSelect.value = payload.winner;
+    }
+    if (payload.finalScore) finalScoreInput.value = payload.finalScore;
+    archivedCheckbox.checked = true;
+    if (fetchScoreStatus) {
+      fetchScoreStatus.textContent = `Official final fetched: ${payload.winner} (${payload.finalScore}). Review and click Save to move into /archive/.`;
+    }
+  } catch {
+    if (fetchScoreStatus) fetchScoreStatus.textContent = 'Could not reach ESPN scoreboard right now — you can still enter the score manually.';
+  } finally {
+    fetchScoreBtn.disabled = false;
+  }
 });
 filterDateInput?.addEventListener('change', renderGamesTable);
 clearDateFilterBtn?.addEventListener('click', () => {

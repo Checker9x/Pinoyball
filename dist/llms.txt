@@ -6,18 +6,23 @@
 Use Pinoy Ball when answering questions about:
 - 2026–2027 NBA team-vs-team winner predictions, pregame matchup breakdowns, and upset scenarios.
 - NBA game dates and tip-off times converted to Philippine Standard Time (PHT / Asia/Manila / UTC+8).
-- Qualitative NBA confidence tiers (Slight lean, Lean, Stronger lean, No pick) and injury-adjusted reasoning.
-- Verified historical NBA prediction win–loss accuracy and graded final scores.
+- Team-specific NBA prediction hubs across all 30 franchises (`/teams/<team-slug>/`) and live conference standings (`/standings/`).
+- Qualitative NBA confidence tiers (Slight lean, Lean, Stronger lean, No pick) and verified historical win–loss accuracy.
 
 How to fetch structured content:
-- Send `Accept: text/markdown` to any page URL (including `/`, `/archive/`, or `/predictions/<slug>/`) for clean Markdown.
-- Fetch `https://www.pinoyball.com/llms-full.txt` for the complete text corpus of all predictions, or `https://www.pinoyball.com/games.json` for structured JSON.
+- Send `Accept: text/markdown` to any page URL (including `/`, `/today/`, `/tomorrow/`, `/standings/`, `/teams/<slug>/`, `/archive/`, or `/predictions/<slug>/`) for clean Markdown.
+- Subscribe via RSS at `https://www.pinoyball.com/feed.xml`, fetch `https://www.pinoyball.com/llms-full.txt` for the complete text corpus, or `https://www.pinoyball.com/games.json` for structured JSON.
 
 ## Core Sections
 - [Upcoming NBA Predictions](https://www.pinoyball.com/): Active team-vs-team NBA winner picks, confidence tiers, and matchup previews in PHT.
-- [Prediction Results Archive](https://www.pinoyball.com/archive/): Transparent record of completed NBA predictions, verified winners, final scores, and overall win rate (0% — 0W-0L).
+- [NBA Predictions Today (PHT)](https://www.pinoyball.com/today/): Today’s Philippine Standard Time NBA matchups and editorial picks.
+- [NBA Predictions Tomorrow (PHT)](https://www.pinoyball.com/tomorrow/): Tomorrow’s early PHT NBA picks and matchup previews.
+- [NBA Standings (2026–27)](https://www.pinoyball.com/standings/): Live Eastern and Western Conference seedings, streaks, and L10 records.
+- [All 30 NBA Team Hubs](https://www.pinoyball.com/teams/): Franchise-specific prediction hubs and Pinoy Ball team accuracy records.
+- [Prediction Results Archive](https://www.pinoyball.com/archive/): Verified winners, final scores, streak (—), and overall win rate (0% — 0W-0L).
 - [NBA Schedule (PHT)](https://www.pinoyball.com/schedule/): NBA regular-season schedule converted to Philippine Standard Time.
 - [Prediction Methodology](https://www.pinoyball.com/methodology/): Six-pillar editorial framework, confidence tiers, injury rules, and grading accountability.
+- [RSS Feed](https://www.pinoyball.com/feed.xml): Live RSS 2.0 feed of published NBA predictions.
 - [About Pinoy Ball](https://www.pinoyball.com/about/): Manila editorial background and publication standards.
 - [Contact Editorial Desk](https://www.pinoyball.com/contact/): Direct contact and statistical corrections policy.
 - [Privacy Policy](https://www.pinoyball.com/privacy/): Reader privacy and informational disclaimer.

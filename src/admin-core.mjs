@@ -142,13 +142,28 @@ export async function fetchEspnScheduleForPhtDate(phtDate) {
       hour: 'numeric',
       minute: '2-digit'
     }).format(new Date(isoDate));
+    const awayScore = away.score !== undefined && away.score !== '' ? Number(away.score) : null;
+    const homeScore = home.score !== undefined && home.score !== '' ? Number(home.score) : null;
+    const completed = Boolean(ev.status?.type?.completed || ev.status?.type?.state === 'post');
+    let winner = '';
+    let finalScore = '';
+    if (completed && Number.isFinite(awayScore) && Number.isFinite(homeScore) && awayScore !== homeScore) {
+      winner = homeScore > awayScore ? (home.team?.displayName || '') : (away.team?.displayName || '');
+      const hi = Math.max(awayScore, homeScore);
+      const lo = Math.min(awayScore, homeScore);
+      finalScore = `${hi}–${lo}`;
+    }
     matches.push({
       espnId: id,
       date: isoDate,
       phtDate: evPhtDay,
       phtTime,
       status: ev.status?.type?.shortDetail || ev.status?.type?.description || 'Scheduled',
-      completed: Boolean(ev.status?.type?.completed || ev.status?.type?.state === 'post'),
+      completed,
+      winner,
+      finalScore,
+      awayScore,
+      homeScore,
       venue: [venueName, city].filter(Boolean).join(', '),
       venueCity: [city, state].filter(Boolean).join(', '),
       away: away.team?.displayName || '',
@@ -163,6 +178,41 @@ export async function fetchEspnScheduleForPhtDate(phtDate) {
   }
   matches.sort((a, b) => String(a.date).localeCompare(String(b.date)));
   return matches;
+}
+
+export async function fetchOfficialFinalScore({espnId = '', phtDate = '', away = '', home = ''}) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(phtDate)) {
+    return {ok: false, error: 'Pick a valid Prediction Date (PHT) first.'};
+  }
+  const matches = await fetchEspnScheduleForPhtDate(phtDate);
+  const found =
+    (espnId && matches.find(m => String(m.espnId) === String(espnId))) ||
+    matches.find(
+      m =>
+        m.away.toLowerCase() === String(away).toLowerCase() &&
+        m.home.toLowerCase() === String(home).toLowerCase()
+    );
+  if (!found) {
+    return {ok: false, error: `No official NBA game found on ${phtDate} (PHT) for ${away} vs ${home}.`};
+  }
+  if (!found.completed) {
+    return {
+      ok: false,
+      completed: false,
+      status: found.status,
+      error: `Game is not final yet (status: ${found.status}). Wait for the final buzzer to grade.`
+    };
+  }
+  return {
+    ok: true,
+    completed: true,
+    status: found.status,
+    espnId: found.espnId,
+    winner: found.winner,
+    finalScore: found.finalScore,
+    awayScore: found.awayScore,
+    homeScore: found.homeScore
+  };
 }
 
 export async function listStoredGames(fallbackLoader = null) {

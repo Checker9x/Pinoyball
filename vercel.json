@@ -5,6 +5,9 @@
   "functions": {
     "api/admin.js": {
       "includeFiles": "admin/**"
+    },
+    "api/og.js": {
+      "includeFiles": "src/fonts/**"
     }
   },
   "headers": [
@@ -58,6 +61,16 @@
   ],
   "rewrites": [
     { "source": "/", "destination": "/api/render?route=home" },
+    { "source": "/today", "destination": "/api/render?route=today" },
+    { "source": "/today/", "destination": "/api/render?route=today" },
+    { "source": "/tomorrow", "destination": "/api/render?route=tomorrow" },
+    { "source": "/tomorrow/", "destination": "/api/render?route=tomorrow" },
+    { "source": "/standings", "destination": "/api/render?route=standings" },
+    { "source": "/standings/", "destination": "/api/render?route=standings" },
+    { "source": "/teams", "destination": "/api/render?route=teams" },
+    { "source": "/teams/", "destination": "/api/render?route=teams" },
+    { "source": "/teams/:slug", "destination": "/api/render?route=team&slug=:slug" },
+    { "source": "/teams/:slug/", "destination": "/api/render?route=team&slug=:slug" },
     { "source": "/archive", "destination": "/api/render?route=archive" },
     { "source": "/archive/", "destination": "/api/render?route=archive" },
     { "source": "/schedule", "destination": "/api/render?route=schedule" },
@@ -73,11 +86,13 @@
     { "source": "/predictions/:slug/index.md", "destination": "/api/render?route=prediction-md&slug=:slug" },
     { "source": "/predictions/:slug", "destination": "/api/render?route=prediction&slug=:slug" },
     { "source": "/predictions/:slug/", "destination": "/api/render?route=prediction&slug=:slug" },
+    { "source": "/feed.xml", "destination": "/api/render?route=feed" },
     { "source": "/sitemap.xml", "destination": "/api/render?route=sitemap" },
     { "source": "/robots.txt", "destination": "/api/render?route=robots" },
     { "source": "/llms.txt", "destination": "/api/render?route=llms" },
     { "source": "/llms-full.txt", "destination": "/api/render?route=llms-full" },
     { "source": "/games.json", "destination": "/api/render?route=games-json" },
+    { "source": "/pinoyball9f4a2e8c7b1d6a3e5f0c8d2a.txt", "destination": "/api/render?route=indexnow-key" },
     { "source": "/admin/assets/:file", "destination": "/api/admin?adminPath=/assets/:file" },
     { "source": "/admin/login", "destination": "/api/admin?adminPath=/login" },
     { "source": "/admin/api/:subpath*", "destination": "/api/admin?adminPath=/api/:subpath*" },

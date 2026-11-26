@@ -226,11 +226,15 @@
         </fieldset>
 
         <fieldset id="archive-fieldset" class="admin-fieldset archive-box">
-          <legend>4. Archive Status & Final Result (Manual Grading)</legend>
-          <div class="checkbox-row">
-            <input type="checkbox" id="f-archived" name="archived">
-            <label for="f-archived"><strong>Move to Prediction Results Archive</strong> (check once the game is finished)</label>
+          <legend>4. Archive Status &amp; Final Result (Manual Grading)</legend>
+          <div class="archive-tools-row">
+            <div class="checkbox-row" style="margin:0">
+              <input type="checkbox" id="f-archived" name="archived">
+              <label for="f-archived"><strong>Move to Prediction Results Archive</strong> (check once the game is finished)</label>
+            </div>
+            <button type="button" class="button button-sm btn-secondary" id="btn-fetch-score">Fetch Official Final Score</button>
           </div>
+          <p id="fetch-score-status" class="field-hint" aria-live="polite" style="margin:8px 0 12px"></p>
           <div class="admin-grid-2">
             <div class="admin-field">
               <label for="f-winner">Actual Game Winner</label>
@@ -241,6 +245,14 @@
               <span id="score-hint" class="field-hint">Example: 114–108</span>
               <input type="text" id="f-final-score" name="finalScore" aria-describedby="score-hint">
             </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="admin-fieldset">
+          <legend>5. Publication Visibility</legend>
+          <div class="radio-row">
+            <div class="radio-item"><input type="radio" id="status-published" name="publishStatus" value="published" checked><label for="status-published">Published (Live on Pinoy Ball, Sitemap &amp; IndexNow)</label></div>
+            <div class="radio-item"><input type="radio" id="status-draft" name="publishStatus" value="draft"><label for="status-draft">Draft (Saved privately while waiting on injury reports)</label></div>
           </div>
         </fieldset>
 

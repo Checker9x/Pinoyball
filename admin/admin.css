@@ -1141,3 +1141,17 @@ dialog p {
   color: #4d5156;
   line-height: 1.45;
 }
+
+.archive-tools-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.pill.is-draft {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #fcd34d;
+}

@@ -18,8 +18,10 @@ import {
   buildSessionSetCookie,
   buildClearSessionCookie,
   formatDataMjsSource,
-  fetchEspnScheduleForPhtDate
+  fetchEspnScheduleForPhtDate,
+  fetchOfficialFinalScore
 } from '../src/admin-core.mjs';
+import {buildIndexNowUrlsForGame, notifyIndexNow} from '../src/indexnow.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const adminDir = path.resolve(__dirname, '../admin');
@@ -169,6 +171,16 @@ async function handleRequest(request) {
         return jsonResponse(200, {ok: true, phtDate, matches});
       }
 
+      if (adminPath === '/api/final-score' && request.method === 'GET') {
+        const result = await fetchOfficialFinalScore({
+          espnId: url.searchParams.get('espnId') || '',
+          phtDate: url.searchParams.get('phtDate') || '',
+          away: url.searchParams.get('away') || '',
+          home: url.searchParams.get('home') || ''
+        });
+        return jsonResponse(result.ok ? 200 : 404, result);
+      }
+
       if (!hasDatabaseUrl()) {
         return jsonResponse(503, {
           ok: false,
@@ -177,7 +189,7 @@ async function handleRequest(request) {
       }
 
       if (adminPath === '/api/games' && request.method === 'GET') {
-        const games = await listPredictions();
+        const games = await listPredictions({includeDrafts: true});
         return jsonResponse(200, {ok: true, games, dbConnected: true, storage: 'neon-postgres'});
       }
 
@@ -189,7 +201,11 @@ async function handleRequest(request) {
           return jsonResponse(400, {ok: false, error: 'Missing required fields (date, slug, away, home).'});
         }
         const saved = await upsertPrediction(game, originalSlug);
-        return jsonResponse(200, {ok: true, games: saved, dbConnected: true, storage: 'neon-postgres'});
+        let indexNow = {skipped: true};
+        if (game.status !== 'draft') {
+          indexNow = await notifyIndexNow(buildIndexNowUrlsForGame(game));
+        }
+        return jsonResponse(200, {ok: true, games: saved, dbConnected: true, storage: 'neon-postgres', indexNow});
       }
 
       if (adminPath === '/api/games' && request.method === 'DELETE') {
@@ -200,7 +216,7 @@ async function handleRequest(request) {
       }
 
       if (adminPath === '/api/export-data' && request.method === 'GET') {
-        const games = await listPredictions();
+        const games = await listPredictions({includeDrafts: true});
         return new Response(formatDataMjsSource(games), {
           status: 200,
           headers: {

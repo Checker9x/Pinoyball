@@ -1,8 +1,21 @@
 import {games as staticGames, nbaSchedule} from '../src/data.mjs';
-import {hasDatabaseUrl, listPredictions} from '../src/db.mjs';
+import {hasDatabaseUrl, listPredictions, getVotesForSlug} from '../src/db.mjs';
+import {teamBySlug} from '../src/teams.mjs';
+import {fetchNbaStandings} from '../src/standings.mjs';
+import {INDEXNOW_KEY} from '../src/indexnow.mjs';
 import {
   renderHomeHtml,
   renderHomeMarkdown,
+  renderTodayHtml,
+  renderTodayMarkdown,
+  renderTomorrowHtml,
+  renderTomorrowMarkdown,
+  renderStandingsHtml,
+  renderStandingsMarkdown,
+  renderTeamsIndexHtml,
+  renderTeamsIndexMarkdown,
+  renderTeamHubHtml,
+  renderTeamHubMarkdown,
   renderArchiveHtml,
   renderArchiveMarkdown,
   renderScheduleHtml,
@@ -19,6 +32,7 @@ import {
   renderPredictionMarkdown,
   renderNotFoundHtml,
   renderNotFoundMarkdown,
+  renderRssXml,
   renderSitemapXml,
   renderLlmsTxt,
   renderLlmsFullTxt,
@@ -26,6 +40,7 @@ import {
 } from '../src/render.mjs';
 
 const PUBLIC_CACHE = 'public, max-age=0, s-maxage=1, stale-while-revalidate=30';
+const STANDINGS_CACHE = 'public, max-age=60, s-maxage=300, stale-while-revalidate=600';
 const INDEXABLE_ROBOTS = 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1';
 
 function prefersMarkdown(request) {
@@ -57,7 +72,16 @@ export async function GET(request) {
     const reqPath = url.searchParams.get('reqPath') || url.pathname;
     const wantMd = prefersMarkdown(request);
 
-    // Static-context pages that don't require a DB round-trip unless dynamic
+    if (route === 'indexnow-key') {
+      return new Response(`${INDEXNOW_KEY}\n`, {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Cache-Control': 'public, max-age=3600'
+        }
+      });
+    }
+
     if (route === 'robots') {
       return new Response(renderRobotsTxt(), {
         status: 200,
@@ -110,6 +134,16 @@ export async function GET(request) {
       });
     }
 
+    if (route === 'standings') {
+      const standingsData = await fetchNbaStandings();
+      return pageResponse({
+        wantMd,
+        htmlFn: () => renderStandingsHtml(standingsData),
+        mdFn: () => renderStandingsMarkdown(standingsData),
+        cacheControl: STANDINGS_CACHE
+      });
+    }
+
     if (route === 'not-found') {
       return pageResponse({
         wantMd,
@@ -121,13 +155,58 @@ export async function GET(request) {
       });
     }
 
-    const games = hasDatabaseUrl() ? await listPredictions() : staticGames;
+    const games = hasDatabaseUrl()
+      ? await listPredictions({includeDrafts: false})
+      : staticGames.filter(g => g.status !== 'draft');
 
     if (route === 'home') {
       return pageResponse({
         wantMd,
         htmlFn: () => renderHomeHtml(games, nowPht),
         mdFn: () => renderHomeMarkdown(games)
+      });
+    }
+
+    if (route === 'today') {
+      return pageResponse({
+        wantMd,
+        htmlFn: () => renderTodayHtml(games, nowPht),
+        mdFn: () => renderTodayMarkdown(games, nowPht)
+      });
+    }
+
+    if (route === 'tomorrow') {
+      return pageResponse({
+        wantMd,
+        htmlFn: () => renderTomorrowHtml(games, nowPht),
+        mdFn: () => renderTomorrowMarkdown(games, nowPht)
+      });
+    }
+
+    if (route === 'teams') {
+      return pageResponse({
+        wantMd,
+        htmlFn: () => renderTeamsIndexHtml(games),
+        mdFn: () => renderTeamsIndexMarkdown(games)
+      });
+    }
+
+    if (route === 'team') {
+      const team = teamBySlug.get(slug.toLowerCase());
+      if (!team) {
+        return pageResponse({
+          wantMd,
+          htmlFn: () => renderNotFoundHtml(),
+          mdFn: () => renderNotFoundMarkdown(`/teams/${slug}/`),
+          status: 404,
+          indexable: false,
+          cacheControl: 'no-store'
+        });
+      }
+      return pageResponse({
+        wantMd,
+        htmlFn: () => renderTeamHubHtml(team, games),
+        mdFn: () => renderTeamHubMarkdown(team, games)
       });
     }
 
@@ -151,9 +230,10 @@ export async function GET(request) {
           cacheControl: 'no-store'
         });
       }
+      const initialVotes = hasDatabaseUrl() ? await getVotesForSlug(slug).catch(() => null) : null;
       return pageResponse({
         wantMd,
-        htmlFn: () => renderPredictionHtml(found, games),
+        htmlFn: () => renderPredictionHtml(found, games, initialVotes),
         mdFn: () => renderPredictionMarkdown(found)
       });
     }
@@ -178,6 +258,16 @@ export async function GET(request) {
           'Cache-Control': PUBLIC_CACHE,
           'X-Robots-Tag': INDEXABLE_ROBOTS,
           Vary: 'Accept'
+        }
+      });
+    }
+
+    if (route === 'feed') {
+      return new Response(renderRssXml(games), {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/rss+xml; charset=utf-8',
+          'Cache-Control': PUBLIC_CACHE
         }
       });
     }

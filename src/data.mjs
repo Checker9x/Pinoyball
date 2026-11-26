@@ -5,6 +5,7 @@ export const siteMeta = {
   "locale": "en_PH",
   "timezone": "Asia/Manila",
   "logo": "https://www.pinoyball.com/assets/pinoyball-logo.png",
+  "socialLinks": [],
   "description": "Free 2026-2027 NBA predictions today, tonight and tomorrow. Expert NBA betting predictions, team vs team picks, matchup previews and live PHT schedules.",
   "keywords": "nba predictions, 2026-2027 nba predictions, nba predictions today, nba predictions tomorrow, nba predictions tonight, nba betting predictions, nba picks and predictions, nba odds and predictions, nba match predictions, nba game predictions, free nba predictions, accurate nba predictions"
 };

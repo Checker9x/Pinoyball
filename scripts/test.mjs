@@ -52,12 +52,22 @@ assert(llms.includes('## When to Use Pinoy Ball'));
 const llmsFull=await readFile('dist/llms-full.txt','utf8');assert(llmsFull.startsWith('# Pinoy Ball'));
 const sitemap=await readFile('dist/sitemap.xml','utf8');
 assert(sitemap.includes('<urlset'));
-for (const urlPath of ['/', '/schedule/', '/archive/', '/methodology/', '/about/', '/contact/', '/privacy/']) {
+for (const urlPath of ['/', '/today/', '/tomorrow/', '/standings/', '/teams/', '/schedule/', '/archive/', '/methodology/', '/about/', '/contact/', '/privacy/']) {
   assert(sitemap.includes(`https://www.pinoyball.com${urlPath}`), `Missing ${urlPath} in sitemap.xml`);
   const fileHtml = await readFile(`dist${urlPath === '/' ? '/index.html' : urlPath + 'index.html'}`, 'utf8');
   const h1Matches = [...fileHtml.matchAll(/<h1\b[^>]*>/g)];
   assert.equal(h1Matches.length, 1, `Expected exactly 1 <h1> in ${urlPath}, found ${h1Matches.length}`);
 }
+const {NBA_TEAMS} = await import('../src/teams.mjs');
+assert.equal(NBA_TEAMS.length, 30);
+for (const t of NBA_TEAMS) {
+  assert(sitemap.includes(`https://www.pinoyball.com/teams/${t.slug}/`), `Missing team hub ${t.slug} in sitemap`);
+  const teamHtml = await readFile(`dist/teams/${t.slug}/index.html`, 'utf8');
+  assert.equal([...teamHtml.matchAll(/<h1\b[^>]*>/g)].length, 1, `Expected 1 <h1> on /teams/${t.slug}/`);
+}
+const rssXml = await readFile('dist/feed.xml', 'utf8');
+assert(rssXml.includes('<rss version="2.0"'));
+assert(rssXml.includes('https://www.pinoyball.com/feed.xml'));
 await readFile('dist/assets/pinoyball-logo.png');
 await readFile('dist/favicon.ico');
 await readFile('dist/favicon.png');
@@ -71,7 +81,9 @@ assert(Array.isArray(schedJson));
 // Verify Vercel Function handlers, dynamic sitemap/robots, & Markdown content negotiation
 const {GET: renderGet} = await import('../api/render.js');
 const {GET: adminGet} = await import('../api/admin.js');
-const {renderPredictionHtml, renderPredictionMarkdown, renderSitemapXml, renderArchiveHtml} = await import('../src/render.mjs');
+const {GET: ogGet} = await import('../api/og.js');
+const {GET: votesGet, POST: votesPost} = await import('../api/votes.js');
+const {renderPredictionHtml, renderPredictionMarkdown, renderSitemapXml, renderArchiveHtml, renderRssXml} = await import('../src/render.mjs');
 
 const sampleGame = {
   slug: 'celtics-76ers-2026-11-20',
@@ -127,10 +139,36 @@ assert((await notFoundMdRes.text()).includes('llms.txt'));
 const dynSitemap = renderSitemapXml([sampleGame]);
 assert(dynSitemap.includes('https://www.pinoyball.com/predictions/celtics-76ers-2026-11-20/'));
 
-const olderArchived = {...sampleGame, slug: 'older-added-2026-11-18', date: '2026-11-18T00:30:00Z', updatedAt: '2026-11-26T01:00:00Z', archived: true, winner: 'Boston Celtics'};
-const newerArchived = {...sampleGame, slug: 'latest-added-2026-11-19', date: '2026-11-19T00:30:00Z', updatedAt: '2026-11-27T01:00:00Z', archived: true, winner: 'Boston Celtics'};
+const olderArchived = {...sampleGame, slug: 'older-added-2026-11-18', date: '2026-11-18T00:30:00Z', updatedAt: '2026-11-26T01:00:00Z', level: 'Stronger lean', archived: true, winner: 'Boston Celtics'};
+const newerArchived = {...sampleGame, slug: 'latest-added-2026-11-19', date: '2026-11-19T00:30:00Z', updatedAt: '2026-11-27T01:00:00Z', level: 'Lean', archived: true, winner: 'Boston Celtics'};
 const archiveOrderHtml = renderArchiveHtml([olderArchived, newerArchived]);
 assert(archiveOrderHtml.indexOf('latest-added-2026-11-19') < archiveOrderHtml.indexOf('older-added-2026-11-18'), 'Latest added archived game must appear first at the top');
+assert(archiveOrderHtml.includes('2W Streak'), 'Archive breakdown missing streak');
+assert(archiveOrderHtml.includes('Stronger lean'), 'Archive breakdown missing confidence tiers');
+
+assert(renderedPredHtml.includes('id="community-poll"'), 'Prediction page missing community poll');
+assert(renderedPredHtml.includes('/api/og?slug=celtics-76ers-2026-11-20'), 'Prediction page missing dynamic OG image');
+assert(renderRssXml([sampleGame]).includes('celtics-76ers-2026-11-20'), 'RSS feed missing prediction item');
+
+const ogBrandRes = await ogGet(new Request('https://www.pinoyball.com/api/og'));
+assert.equal(ogBrandRes.status, 200);
+assert.equal(ogBrandRes.headers.get('content-type'), 'image/png');
+const ogMagic = Buffer.from(await ogBrandRes.arrayBuffer()).subarray(0, 4).toString('hex');
+assert.equal(ogMagic, '89504e47', 'OG response must be a valid PNG');
+
+const voteGetRes = await votesGet(new Request('https://www.pinoyball.com/api/votes?slug=celtics-76ers-2026-11-20'));
+assert.equal(voteGetRes.status, 200);
+const votePostRes = await votesPost(new Request('https://www.pinoyball.com/api/votes', {
+  method: 'POST',
+  headers: {'Content-Type': 'application/json'},
+  body: JSON.stringify({slug: 'celtics-76ers-2026-11-20', side: 'away'})
+}));
+assert.equal(votePostRes.status, 200);
+assert.equal((await votePostRes.json()).awayVotes, 1);
+
+const indexNowKeyRes = await renderGet(new Request('https://www.pinoyball.com/api/render?route=indexnow-key'));
+assert.equal(indexNowKeyRes.status, 200);
+assert((await indexNowKeyRes.text()).trim().length >= 16);
 
 const dynRobotsRes = await renderGet(new Request('https://www.pinoyball.com/api/render?route=robots'));
 assert.equal(dynRobotsRes.status, 200);

@@ -21,7 +21,8 @@ import {
   buildClearSessionCookie,
   sortGamesChronologically,
   formatDataMjsSource,
-  fetchEspnScheduleForPhtDate
+  fetchEspnScheduleForPhtDate,
+  fetchOfficialFinalScore
 } from '../src/admin-core.mjs';
 
 const execFileAsync = promisify(execFile);
@@ -160,9 +161,19 @@ http.createServer(async (req, res) => {
         return sendJson(res, 200, {ok: true, phtDate, matches});
       }
 
+      if (pathname === '/api/final-score' && req.method === 'GET') {
+        const result = await fetchOfficialFinalScore({
+          espnId: urlObj.searchParams.get('espnId') || '',
+          phtDate: urlObj.searchParams.get('phtDate') || '',
+          away: urlObj.searchParams.get('away') || '',
+          home: urlObj.searchParams.get('home') || ''
+        });
+        return sendJson(res, result.ok ? 200 : 404, result);
+      }
+
       if (pathname === '/api/games' && req.method === 'GET') {
         if (hasDatabaseUrl()) {
-          const games = await listPredictions();
+          const games = await listPredictions({includeDrafts: true});
           return sendJson(res, 200, {ok: true, games, dbConnected: true, storage: 'neon-postgres'});
         }
         const games = await loadLocalDataGames();
@@ -203,7 +214,7 @@ http.createServer(async (req, res) => {
       }
 
       if (pathname === '/api/export-data' && req.method === 'GET') {
-        const games = hasDatabaseUrl() ? await listPredictions() : await loadLocalDataGames();
+        const games = hasDatabaseUrl() ? await listPredictions({includeDrafts: true}) : await loadLocalDataGames();
         res.writeHead(200, {'Content-Type': 'text/javascript; charset=utf-8', ...ADMIN_SECURITY_HEADERS});
         return res.end(formatDataMjsSource(games));
       }

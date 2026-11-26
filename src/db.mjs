@@ -71,6 +71,7 @@ export async function ensureSchema() {
       home_abbr TEXT NOT NULL,
       pick TEXT NOT NULL,
       level TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'published',
       archived BOOLEAN NOT NULL DEFAULT FALSE,
       winner TEXT NOT NULL DEFAULT '',
       final_score TEXT NOT NULL DEFAULT '',
@@ -81,12 +82,28 @@ export async function ensureSchema() {
     )
   `;
   await sql`
+    ALTER TABLE predictions
+    ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'published'
+  `;
+  await sql`
     CREATE INDEX IF NOT EXISTS idx_predictions_game_date
     ON predictions (game_date ASC, slug ASC)
   `;
   await sql`
     CREATE INDEX IF NOT EXISTS idx_predictions_archived_date
     ON predictions (archived, game_date ASC)
+  `;
+  await sql`
+    CREATE INDEX IF NOT EXISTS idx_predictions_status_date
+    ON predictions (status, game_date ASC)
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS prediction_votes (
+      slug TEXT PRIMARY KEY,
+      away_votes INTEGER NOT NULL DEFAULT 0,
+      home_votes INTEGER NOT NULL DEFAULT 0,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
   `;
   _schemaReady = true;
 }
@@ -96,6 +113,7 @@ function rowToGame(row) {
   base.slug = row.slug || base.slug;
   base.espnId = row.espn_id ?? base.espnId ?? '';
   base.dateOnly = Boolean(row.date_only ?? base.dateOnly);
+  base.status = (row.status === 'draft' || base.status === 'draft') ? 'draft' : 'published';
   base.archived = Boolean(row.archived ?? base.archived);
   base.winner = row.winner ?? base.winner ?? '';
   base.finalScore = row.final_score ?? base.finalScore ?? '';
@@ -105,26 +123,40 @@ function rowToGame(row) {
   return base;
 }
 
-export async function listPredictions() {
+export async function listPredictions({includeDrafts = false} = {}) {
   await ensureSchema();
   const sql = getSql();
-  const rows = await sql`
-    SELECT slug, espn_id, game_date, date_only, archived, winner, final_score, payload
-    FROM predictions
-    ORDER BY game_date ASC, slug ASC
-  `;
+  const rows = includeDrafts
+    ? await sql`
+        SELECT slug, espn_id, game_date, date_only, status, archived, winner, final_score, payload
+        FROM predictions
+        ORDER BY game_date ASC, slug ASC
+      `
+    : await sql`
+        SELECT slug, espn_id, game_date, date_only, status, archived, winner, final_score, payload
+        FROM predictions
+        WHERE status = 'published'
+        ORDER BY game_date ASC, slug ASC
+      `;
   return rows.map(rowToGame);
 }
 
-export async function getPredictionBySlug(slug) {
+export async function getPredictionBySlug(slug, {includeDrafts = false} = {}) {
   await ensureSchema();
   const sql = getSql();
-  const rows = await sql`
-    SELECT slug, espn_id, game_date, date_only, archived, winner, final_score, payload
-    FROM predictions
-    WHERE slug = ${slug}
-    LIMIT 1
-  `;
+  const rows = includeDrafts
+    ? await sql`
+        SELECT slug, espn_id, game_date, date_only, status, archived, winner, final_score, payload
+        FROM predictions
+        WHERE slug = ${slug}
+        LIMIT 1
+      `
+    : await sql`
+        SELECT slug, espn_id, game_date, date_only, status, archived, winner, final_score, payload
+        FROM predictions
+        WHERE slug = ${slug} AND status = 'published'
+        LIMIT 1
+      `;
   return rows.length ? rowToGame(rows[0]) : null;
 }
 
@@ -132,8 +164,10 @@ export async function upsertPrediction(game, originalSlug = null) {
   await ensureSchema();
   const sql = getSql();
   const nowIso = new Date().toISOString();
+  const status = game.status === 'draft' ? 'draft' : 'published';
   const normalized = {
     ...game,
+    status,
     publishedAt: game.publishedAt || nowIso,
     updatedAt: game.updatedAt || nowIso
   };
@@ -146,7 +180,7 @@ export async function upsertPrediction(game, originalSlug = null) {
     INSERT INTO predictions (
       slug, espn_id, game_date, date_only, league,
       away, away_abbr, home, home_abbr,
-      pick, level, archived, winner, final_score, summary,
+      pick, level, status, archived, winner, final_score, summary,
       payload, published_at, updated_at
     ) VALUES (
       ${normalized.slug},
@@ -160,6 +194,7 @@ export async function upsertPrediction(game, originalSlug = null) {
       ${normalized.homeAbbr || ''},
       ${normalized.pick},
       ${normalized.level},
+      ${status},
       ${Boolean(normalized.archived)},
       ${normalized.winner || ''},
       ${normalized.finalScore || ''},
@@ -179,6 +214,7 @@ export async function upsertPrediction(game, originalSlug = null) {
       home_abbr = EXCLUDED.home_abbr,
       pick = EXCLUDED.pick,
       level = EXCLUDED.level,
+      status = EXCLUDED.status,
       archived = EXCLUDED.archived,
       winner = EXCLUDED.winner,
       final_score = EXCLUDED.final_score,
@@ -187,12 +223,49 @@ export async function upsertPrediction(game, originalSlug = null) {
       updated_at = EXCLUDED.updated_at
   `;
 
-  return listPredictions();
+  return listPredictions({includeDrafts: true});
 }
 
 export async function deletePrediction(slug) {
   await ensureSchema();
   const sql = getSql();
   await sql`DELETE FROM predictions WHERE slug = ${slug}`;
-  return listPredictions();
+  await sql`DELETE FROM prediction_votes WHERE slug = ${slug}`;
+  return listPredictions({includeDrafts: true});
+}
+
+export async function getVotesForSlug(slug) {
+  await ensureSchema();
+  const sql = getSql();
+  const rows = await sql`
+    SELECT away_votes, home_votes
+    FROM prediction_votes
+    WHERE slug = ${slug}
+    LIMIT 1
+  `;
+  const awayVotes = Number(rows[0]?.away_votes || 0);
+  const homeVotes = Number(rows[0]?.home_votes || 0);
+  return {slug, awayVotes, homeVotes, total: awayVotes + homeVotes};
+}
+
+export async function castVoteForSlug(slug, side) {
+  if (side !== 'away' && side !== 'home') {
+    throw new Error('Vote side must be "away" or "home".');
+  }
+  await ensureSchema();
+  const sql = getSql();
+  const addAway = side === 'away' ? 1 : 0;
+  const addHome = side === 'home' ? 1 : 0;
+  const rows = await sql`
+    INSERT INTO prediction_votes (slug, away_votes, home_votes, updated_at)
+    VALUES (${slug}, ${addAway}, ${addHome}, NOW())
+    ON CONFLICT (slug) DO UPDATE SET
+      away_votes = prediction_votes.away_votes + ${addAway},
+      home_votes = prediction_votes.home_votes + ${addHome},
+      updated_at = NOW()
+    RETURNING away_votes, home_votes
+  `;
+  const awayVotes = Number(rows[0]?.away_votes || 0);
+  const homeVotes = Number(rows[0]?.home_votes || 0);
+  return {slug, awayVotes, homeVotes, total: awayVotes + homeVotes};
 }
