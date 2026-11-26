@@ -26,7 +26,7 @@ for(const g of games){
   assert(home.includes(`/predictions/${g.slug}/`),`Upcoming game ${g.slug} missing from homepage`);
  }
 }
-assert(home.includes('pinoyball-logo.png'));assert(!home.includes('id="nba-schedule"'));assert(home.includes('Send a tip'));assert(home.includes('class="qr-svg"'));
+assert(home.includes('pinoyball-logo.png'));assert(!home.includes('id="nba-schedule"'));assert(!home.includes('<h2>Upcoming predictions</h2>'));assert(home.includes('Send a tip'));assert(home.includes('class="qr-svg"'));
 assert(home.includes('TMwaQEzJx61qKPnYJyVsCJr1v5PNXWz9LQ'));assert(home.includes('TRON (TRC-20)'));
 assert(archivePage.includes('id="archive-win-pct"'));
 const schedPage=await readFile('dist/schedule/index.html','utf8');assert(schedPage.includes('id="nba-schedule"'));
