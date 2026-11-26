@@ -271,8 +271,27 @@ function archiveRow(g) {
   return `<article class="match archive-match" data-espn-id="${escHtml(g.espnId || '')}" data-pick="${escHtml(g.pick)}" data-level="${escHtml(g.level)}" data-winner="${escHtml(g.winner || '')}" data-league="${escHtml(g.league)}" data-date="${dayKey(g)}"><div class="gametime"><time datetime="${escHtml(g.date)}">${escHtml(timeDisplay)}</time><span>PHT · UTC+8</span><span class="league">${escHtml(g.league)}</span></div><div class="matchbody"><div class="matchtitle"><a class="matchteams" href="/predictions/${escHtml(g.slug)}/"><span class="teamchip"><img class="teamlogo" src="${escHtml(g.awayLogo)}" alt="" width="26" height="26">${escHtml(g.away)}</span> <span>vs</span> <span class="teamchip"><img class="teamlogo" src="${escHtml(g.homeLogo)}" alt="" width="26" height="26">${escHtml(g.home)}</span></a><span class="winner-right" data-role="winner-badge"><span class="statusdot"></span>${winLogo ? `<img class="teamlogo" src="${escHtml(winLogo)}" alt="" width="20" height="20">` : ''}<span>Winner: <strong>${escHtml(winLabel)}</strong></span></span></div><div class="pick">Our prediction: <strong>${escHtml(g.pick)}</strong></div><div class="pick">Result winner: <strong data-role="result-winner">${escHtml(winLabel)}</strong></div></div></article>`;
 }
 
+function addedTimestampMs(g) {
+  const t = Date.parse(g.updatedAt || g.publishedAt || g.date || '');
+  return Number.isNaN(t) ? 0 : t;
+}
+
+function gameTimestampMs(g) {
+  const t = Date.parse(g.date || '');
+  return Number.isNaN(t) ? 0 : t;
+}
+
+function sortArchivedLatestFirst(list) {
+  return [...list].sort(
+    (a, b) =>
+      addedTimestampMs(b) - addedTimestampMs(a) ||
+      gameTimestampMs(b) - gameTimestampMs(a) ||
+      String(b.slug || '').localeCompare(String(a.slug || ''))
+  );
+}
+
 function computeArchiveStats(games) {
-  const archivedGames = games.filter(g => Boolean(g.archived));
+  const archivedGames = sortArchivedLatestFirst(games.filter(g => Boolean(g.archived)));
   const gradedGames = archivedGames.filter(g => g.level !== 'No pick' && (g.pick === g.home || g.pick === g.away) && g.winner);
   const archiveWins = gradedGames.filter(g => g.pick === g.winner).length;
   const archiveLosses = gradedGames.length - archiveWins;
@@ -606,10 +625,12 @@ export function renderPredictionMarkdown(g) {
 
 export function renderArchiveHtml(games) {
   const {archivedGames, archiveWins, archiveLosses, archivePct} = computeArchiveStats(games);
+  const archiveDays = [...new Set(archivedGames.map(g => dayKey(g)))];
   let archiveSchedule = '';
-  for (const day of [...new Set(archivedGames.map(g => dayKey(g)))]) {
+  for (const day of archiveDays) {
     archiveSchedule += `<section class="day" data-day="${day}"><h3>${formatPhtDateShort(archivedGames.find(g => dayKey(g) === day))} <span>All times Philippine Standard Time</span></h3>${archivedGames.filter(g => dayKey(g) === day).map(archiveRow).join('')}</section>`;
   }
+  const archiveFiltersHtml = `<div class="filters archive-filters"><label>Archived Date <select id="archive-day"><option value="all">All archived dates</option>${archiveDays.map(day => `<option value="${day}">${formatPhtDateShort(archivedGames.find(g => dayKey(g) === day))}</option>`).join('')}</select></label><label>Pick Date (PHT) <input type="date" id="archive-date-input"></label><button type="button" class="button button-sm archive-clear-btn" id="archive-date-clear" hidden>Show all dates</button><span id="archive-count" aria-live="polite">${archivedGames.length} result${archivedGames.length === 1 ? '' : 's'}</span></div>`;
 
   return shell({
     title: '2026-27 NBA Prediction Results & Picks Archive',
@@ -634,17 +655,19 @@ export function renderArchiveHtml(games) {
       <div>
         <p class="eyebrow">THE SCORECARD</p>
         <h1>Prediction results archive</h1>
-        <p class="header-sub">Every completed Pinoy Ball NBA prediction is preserved here with the verified game winner and final score. No-pick games are logged transparently and excluded from Win–Loss grading.</p>
+        <p class="header-sub">Every completed Pinoy Ball NBA prediction is preserved here—newest added at the top—with the verified game winner and final score. No-pick games are logged transparently and excluded from Win–Loss grading.</p>
       </div>
       <div class="archive-stats" id="archive-stats" aria-live="polite">
-        <span class="stats-label">OVERALL PREDICTION</span>
+        <span class="stats-label" id="archive-stats-label">OVERALL PREDICTION</span>
         <strong class="stats-pct" id="archive-win-pct">${archivePct}</strong>
         <span class="stats-wl" id="archive-wl-count">${archiveWins} ${archiveWins === 1 ? 'Win' : 'Wins'} · ${archiveLosses} ${archiveLosses === 1 ? 'Loss' : 'Losses'}</span>
       </div>
     </div>
-    <section aria-labelledby="archive-results-heading">
+    <section id="archive-list" aria-labelledby="archive-results-heading">
       <div class="sectionhead"><h2 id="archive-results-heading">Verified Matchup Results</h2></div>
+      ${archiveFiltersHtml}
       ${archiveSchedule || '<p id="archive-empty">No archived prediction results yet. Completed matchups appear here once graded after the final buzzer.</p>'}
+      <p id="archive-filter-empty" hidden>No archived prediction results found for that date.</p>
     </section>
   </article>`
   });

@@ -29,6 +29,8 @@ for(const g of games){
 assert(home.includes('pinoyball-logo.png'));assert(!home.includes('id="nba-schedule"'));assert(!home.includes('<h2>Upcoming predictions</h2>'));assert(home.includes('Send a tip'));assert(home.includes('class="qr-svg"'));
 assert(home.includes('TMwaQEzJx61qKPnYJyVsCJr1v5PNXWz9LQ'));assert(home.includes('TRON (TRC-20)'));
 assert(archivePage.includes('id="archive-win-pct"'));
+assert(archivePage.includes('id="archive-day"'));
+assert(archivePage.includes('id="archive-date-input"'));
 const schedPage=await readFile('dist/schedule/index.html','utf8');assert(schedPage.includes('id="nba-schedule"'));
 const method=await readFile('dist/methodology/index.html','utf8');
 for(const id of ['approach','data','what-we-analyze','process','preview-structure','confidence','models','updates','accountability','independence'])assert(method.includes(`id="${id}"`),`Missing section #${id}`);
@@ -69,7 +71,7 @@ assert(Array.isArray(schedJson));
 // Verify Vercel Function handlers, dynamic sitemap/robots, & Markdown content negotiation
 const {GET: renderGet} = await import('../api/render.js');
 const {GET: adminGet} = await import('../api/admin.js');
-const {renderPredictionHtml, renderPredictionMarkdown, renderSitemapXml} = await import('../src/render.mjs');
+const {renderPredictionHtml, renderPredictionMarkdown, renderSitemapXml, renderArchiveHtml} = await import('../src/render.mjs');
 
 const sampleGame = {
   slug: 'celtics-76ers-2026-11-20',
@@ -124,6 +126,11 @@ assert((await notFoundMdRes.text()).includes('llms.txt'));
 
 const dynSitemap = renderSitemapXml([sampleGame]);
 assert(dynSitemap.includes('https://www.pinoyball.com/predictions/celtics-76ers-2026-11-20/'));
+
+const olderArchived = {...sampleGame, slug: 'older-added-2026-11-18', date: '2026-11-18T00:30:00Z', updatedAt: '2026-11-26T01:00:00Z', archived: true, winner: 'Boston Celtics'};
+const newerArchived = {...sampleGame, slug: 'latest-added-2026-11-19', date: '2026-11-19T00:30:00Z', updatedAt: '2026-11-27T01:00:00Z', archived: true, winner: 'Boston Celtics'};
+const archiveOrderHtml = renderArchiveHtml([olderArchived, newerArchived]);
+assert(archiveOrderHtml.indexOf('latest-added-2026-11-19') < archiveOrderHtml.indexOf('older-added-2026-11-18'), 'Latest added archived game must appear first at the top');
 
 const dynRobotsRes = await renderGet(new Request('https://www.pinoyball.com/api/render?route=robots'));
 assert.equal(dynRobotsRes.status, 200);

@@ -207,12 +207,15 @@ if(phtBadge){
   if(phtTimeEl)phtTimeEl.textContent=`${new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',hour:'numeric',minute:'2-digit'}).format(now)} PHT`;
 }
 
-function updateArchiveScorecard(){
+function updateArchiveScorecard(isFiltered=false){
   const pctEl=document.querySelector('#archive-win-pct');
   const wlEl=document.querySelector('#archive-wl-count');
+  const labelEl=document.querySelector('#archive-stats-label');
   if(!pctEl||!wlEl)return;
+  if(labelEl)labelEl.textContent=isFiltered?'SELECTED DATE RECORD':'OVERALL PREDICTION';
   let wins=0,losses=0;
   document.querySelectorAll('.archive-match').forEach(row=>{
+    if(row.hidden)return;
     const level=row.dataset.level||'';
     const pick=row.dataset.pick||'';
     const winner=row.dataset.winner||'';
@@ -226,4 +229,48 @@ function updateArchiveScorecard(){
   wlEl.textContent=`${wins} ${wins===1?'Win':'Wins'} · ${losses} ${losses===1?'Loss':'Losses'}`;
 }
 
-updateArchiveScorecard();
+const archiveDay=document.querySelector('#archive-day');
+const archiveDateInput=document.querySelector('#archive-date-input');
+const archiveDateClear=document.querySelector('#archive-date-clear');
+const archiveCount=document.querySelector('#archive-count');
+const archiveFilterEmpty=document.querySelector('#archive-filter-empty');
+
+function applyArchiveDateFilter(selectedDate){
+  const activeDate=!selectedDate||selectedDate==='all'?'all':selectedDate;
+  const rows=[...document.querySelectorAll('#archive-list .archive-match')];
+  let visibleCount=0;
+  rows.forEach(row=>{
+    row.hidden=activeDate!=='all'&&row.dataset.date!==activeDate;
+    if(!row.hidden)visibleCount++;
+  });
+  document.querySelectorAll('#archive-list .day').forEach(sec=>{
+    sec.hidden=![...sec.querySelectorAll('.archive-match')].some(r=>!r.hidden);
+  });
+  if(archiveCount)archiveCount.textContent=`${visibleCount} result${visibleCount===1?'':'s'}`;
+  if(archiveDateClear)archiveDateClear.hidden=activeDate==='all';
+  if(archiveFilterEmpty)archiveFilterEmpty.hidden=activeDate==='all'||visibleCount>0;
+  updateArchiveScorecard(activeDate!=='all');
+}
+
+archiveDay?.addEventListener('change',()=>{
+  const val=archiveDay.value;
+  if(archiveDateInput)archiveDateInput.value=val==='all'?'':val;
+  applyArchiveDateFilter(val);
+});
+
+archiveDateInput?.addEventListener('change',()=>{
+  const val=archiveDateInput.value||'all';
+  if(archiveDay){
+    const hasOpt=[...archiveDay.options].some(o=>o.value===val);
+    archiveDay.value=hasOpt?val:'all';
+  }
+  applyArchiveDateFilter(val);
+});
+
+archiveDateClear?.addEventListener('click',()=>{
+  if(archiveDay)archiveDay.value='all';
+  if(archiveDateInput)archiveDateInput.value='';
+  applyArchiveDateFilter('all');
+});
+
+updateArchiveScorecard(false);

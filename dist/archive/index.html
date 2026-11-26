@@ -54,17 +54,19 @@
       <div>
         <p class="eyebrow">THE SCORECARD</p>
         <h1>Prediction results archive</h1>
-        <p class="header-sub">Every completed Pinoy Ball NBA prediction is preserved here with the verified game winner and final score. No-pick games are logged transparently and excluded from Win–Loss grading.</p>
+        <p class="header-sub">Every completed Pinoy Ball NBA prediction is preserved here—newest added at the top—with the verified game winner and final score. No-pick games are logged transparently and excluded from Win–Loss grading.</p>
       </div>
       <div class="archive-stats" id="archive-stats" aria-live="polite">
-        <span class="stats-label">OVERALL PREDICTION</span>
+        <span class="stats-label" id="archive-stats-label">OVERALL PREDICTION</span>
         <strong class="stats-pct" id="archive-win-pct">0%</strong>
         <span class="stats-wl" id="archive-wl-count">0 Wins · 0 Losses</span>
       </div>
     </div>
-    <section aria-labelledby="archive-results-heading">
+    <section id="archive-list" aria-labelledby="archive-results-heading">
       <div class="sectionhead"><h2 id="archive-results-heading">Verified Matchup Results</h2></div>
+      <div class="filters archive-filters"><label>Archived Date <select id="archive-day"><option value="all">All archived dates</option></select></label><label>Pick Date (PHT) <input type="date" id="archive-date-input"></label><button type="button" class="button button-sm archive-clear-btn" id="archive-date-clear" hidden>Show all dates</button><span id="archive-count" aria-live="polite">0 results</span></div>
       <p id="archive-empty">No archived prediction results yet. Completed matchups appear here once graded after the final buzzer.</p>
+      <p id="archive-filter-empty" hidden>No archived prediction results found for that date.</p>
     </section>
   </article></main>
   <footer class="wrap">
