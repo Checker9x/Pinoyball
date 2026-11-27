@@ -27,6 +27,7 @@ for(const g of games){
  }
 }
 assert(home.includes('pinoyball-logo.png'));assert(!home.includes('id="nba-schedule"'));assert(!home.includes('<h2>Upcoming predictions</h2>'));assert(home.includes('Send a tip'));assert(home.includes('class="qr-svg"'));
+assert(home.includes('class="header-scorecard"'));assert(home.includes('OVERALL PREDICTION'));
 assert(home.includes('TMwaQEzJx61qKPnYJyVsCJr1v5PNXWz9LQ'));assert(home.includes('TRON (TRC-20)'));
 assert(archivePage.includes('id="archive-win-pct"'));
 assert(archivePage.includes('id="archive-day"'));

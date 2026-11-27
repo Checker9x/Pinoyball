@@ -202,11 +202,13 @@ export function sportsEventSchema(g) {
   return eventObj;
 }
 
-export function shell({title, desc, keywords = siteMeta.keywords, body, active = '', canonicalPath = '/', ogType = 'website', ogImage = null, ogImageAlt = null, publishedAt = null, updatedAt = null, schemaGraph = [], noindex = false, extraScript = '', markdownPath = null}) {
+export function shell({title, desc, keywords = siteMeta.keywords, body, active = '', canonicalPath = '/', ogType = 'website', ogImage = null, ogImageAlt = null, publishedAt = null, updatedAt = null, schemaGraph = [], noindex = false, extraScript = '', markdownPath = null, overallStats = null}) {
   const canonicalUrl = `${siteMeta.url}${canonicalPath}`;
   const robots = noindex ? 'noindex,nofollow' : 'index,follow,max-snippet:-1,max-image-preview:large,max-video-preview:-1';
   const resolvedOgImage = ogImage || siteMeta.logo;
   const resolvedOgAlt = ogImageAlt || 'Pinoy Ball · 2026-2027 NBA Predictions, Picks & Betting Matchup Analysis';
+  const stats = overallStats || {archivePct: '0%', archiveWins: 0, archiveLosses: 0, streakCount: 0, streakType: 'none', streakLabel: '—'};
+  const headerScorecardHtml = `<a class="header-scorecard" href="/archive/" aria-label="Overall Prediction Record: ${escHtml(stats.archivePct)}, ${stats.archiveWins} ${stats.archiveWins === 1 ? 'Win' : 'Wins'} and ${stats.archiveLosses} ${stats.archiveLosses === 1 ? 'Loss' : 'Losses'}"><div class="hs-top"><span class="hs-label">OVERALL PREDICTION</span>${stats.streakCount >= 2 ? `<span class="hs-streak ${stats.streakType === 'win' ? 'is-win' : 'is-loss'}">${escHtml(stats.streakLabel)}</span>` : ''}</div><div class="hs-body"><strong class="hs-pct" id="header-win-pct">${escHtml(stats.archivePct)}</strong><div class="hs-wl"><span class="hs-win"><b>${stats.archiveWins}</b> ${stats.archiveWins === 1 ? 'Win' : 'Wins'}</span><span class="hs-sep" aria-hidden="true">·</span><span class="hs-loss"><b>${stats.archiveLosses}</b> ${stats.archiveLosses === 1 ? 'Loss' : 'Losses'}</span></div></div></a>`;
   const socialLinks = getSocialLinks();
   const orgNode = {
     ...orgSchema,
@@ -262,6 +264,7 @@ export function shell({title, desc, keywords = siteMeta.keywords, body, active =
   <div class="topline"><div class="wrap">INDEPENDENT NBA MATCH PREDICTION <span>Made for the Philippine basketball fan</span></div></div>
   <header class="wrap">
     <a class="brand" href="/" aria-label="Pinoy Ball home"><img class="brandlogo" src="/assets/pinoyball-logo.png" alt="Pinoyball" width="300" height="100" fetchpriority="high"></a>
+    ${headerScorecardHtml}
     <button type="button" class="menu-toggle" id="menu-toggle" aria-expanded="false" aria-controls="main-nav" aria-label="Toggle navigation menu"><span class="menu-bars" aria-hidden="true"><span></span><span></span><span></span></span><span class="menu-label">Menu</span></button>
   </header>
   <nav id="main-nav" aria-label="Main navigation">
@@ -486,6 +489,7 @@ export function renderHomeHtml(games, nowPht = new Date()) {
     keywords: 'nba predictions, nba predictions today, nba predictions tomorrow, nba predictions tonight, 2026-2027 nba predictions, nba betting predictions, nba picks and predictions, nba odds and predictions, nba match predictions, nba matchups predictions, free nba predictions, accurate nba predictions',
     canonicalPath: '/',
     active: 'Overview',
+    overallStats: computeArchiveStats(games),
     schemaGraph: homeSchemaGraph,
     body: `<div class="pageheading"><div><h1>NBA MATCH PREDICTION</h1><p>Team vs Team win or loss prediction matches · Philippine Standard Time (PHT)</p></div><span class="datebadge" id="pht-badge"><span id="pht-month">${phtMonth}</span> <b id="pht-day">${phtDay}</b> <span id="pht-year">${phtYear}</span><small id="pht-time">${phtClock} PHT</small></span></div><div class="columns"><div><section id="predictions" aria-label="Matchup predictions"><div class="filters"><label>Competition <select id="league"><option value="all">All competitions</option>${[...new Set(upcomingGames.map(g => g.league))].map(league => `<option>${escHtml(league)}</option>`).join('')}</select></label><label>Date <select id="day"><option value="all">All upcoming dates</option>${[...new Set(upcomingGames.map(dayKey))].map(day => `<option value="${day}">${formatPhtDateShort(upcomingGames.find(g => dayKey(g) === day))}</option>`).join('')}</select></label><span id="count" aria-live="polite">${upcomingGames.length} matchup${upcomingGames.length === 1 ? '' : 's'}</span></div>${schedule}<p id="empty"${upcomingGames.length ? ' hidden' : ''}>No upcoming matchups posted right now. Check the <a href="/schedule/">live PHT NBA schedule</a> or <a href="/archive/">results archive</a> while our editorial desk prepares the next slate.</p></section>${editorialIntroHtml}</div><aside>${tipBoxHtml}<section class="sideblock"><h2>What’s behind a pick?</h2><ol><li><strong>Form, with context</strong><span>Look beyond the last result.</span></li><li><strong>The matchup itself</strong><span>Pace, style and possible advantages.</span></li><li><strong>The missing pieces</strong><span>Availability and uncertainty matter.</span></li></ol><a href="/methodology/">Read our approach →</a></section></aside></div>`
   });
@@ -583,6 +587,7 @@ export function renderPredictionHtml(g, allGames, initialVotes = null) {
     publishedAt: g.publishedAt,
     updatedAt: g.updatedAt,
     markdownPath: `/${path}/index.md`,
+    overallStats: computeArchiveStats(allGames),
     body: `<article class="article" itemscope itemtype="https://schema.org/AnalysisNewsArticle">
       <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Overview</a> <span>/</span> <a href="/today/">Predictions</a> <span>/</span> <span aria-current="page">${escHtml(g.awayAbbr)} vs ${escHtml(g.homeAbbr)}</span></nav>
       <header class="article-header">
@@ -760,6 +765,7 @@ export function renderArchiveHtml(games) {
     desc: 'Track our 2026-2027 NBA predictions record and verified matchup results archive. Transparent scorecard of ongoing NBA game picks, winner leans and final scores.',
     active: 'Prediction results archive',
     canonicalPath: '/archive/',
+    overallStats: computeArchiveStats(games),
     keywords: 'accurate nba predictions, most accurate nba predictions, nba predictions record, 2026-2027 nba picks results, nba win predictions, nba betting predictions tracker, best nba prediction site',
     schemaGraph: [
       breadcrumbSchema([['Overview', '/'], ['Prediction results archive', '/archive/']]),
@@ -816,7 +822,7 @@ export function renderArchiveMarkdown(games) {
   ].join('\n');
 }
 
-export function renderScheduleHtml(liveSchedule = [], nowPht = new Date()) {
+export function renderScheduleHtml(liveSchedule = [], nowPht = new Date(), games = []) {
   const scheduleCard = s => `<article class="sched-card"><div class="sched-head"><time datetime="${escHtml(s.date)}">${formatPhtTime(s)} PHT</time><span class="sched-status">${escHtml(s.status)}</span></div><div class="sched-teams"><div class="sched-team"><img class="teamlogo" src="${escHtml(s.awayLogo)}" alt="" width="24" height="24" loading="lazy"><span class="sched-name">${escHtml(s.away)}</span><span class="sched-rec">${escHtml(s.awayRecord)}</span></div><div class="sched-team"><img class="teamlogo" src="${escHtml(s.homeLogo)}" alt="" width="24" height="24" loading="lazy"><span class="sched-name">${escHtml(s.home)} <small>HOME</small></span><span class="sched-rec">${escHtml(s.homeRecord)}</span></div></div><div class="sched-foot"><span>${escHtml(s.venue)}</span>${s.predictionSlug ? `<a href="/predictions/${escHtml(s.predictionSlug)}/">Editorial pick →</a>` : `<span>Event #${escHtml(s.espnId)}</span>`}</div></article>`;
   const todayEtDate = new Intl.DateTimeFormat('en-CA', {timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'}).format(nowPht);
   const fullSlateHtml = `<section id="nba-schedule" class="sched-section"><div class="sectionhead"><h2>Full NBA Schedule</h2><span id="espn-slate-count">${liveSchedule.length} game${liveSchedule.length === 1 ? '' : 's'} on slate</span></div><div class="sched-controls"><label for="espn-date">US Slate Date (ET) <input type="date" id="espn-date" value="${todayEtDate}"></label><span id="espn-status" class="sched-note"><span class="statusdot"></span>Philippine Standard Time (PHT)</span></div><div id="espn-grid" class="sched-grid">${liveSchedule.length ? liveSchedule.map(scheduleCard).join('') : '<p class="sched-note">Select a slate date above to view scheduled NBA matchups converted to Philippine Standard Time (PHT).</p>'}</div></section>`;
@@ -826,6 +832,7 @@ export function renderScheduleHtml(liveSchedule = [], nowPht = new Date()) {
     desc: 'Live 2026-2027 NBA schedule today and tomorrow in Philippine Standard Time (PHT). Track ongoing NBA matchups, team records, tip-off times and game predictions.',
     active: 'NBA Schedule',
     canonicalPath: '/schedule/',
+    overallStats: computeArchiveStats(games),
     keywords: '2026-2027 nba schedule, nba games today predictions, nba predictions tomorrow games, nba matchups today, nba live predictions, nba schedule philippine time, nba game previews and predictions',
     schemaGraph: [
       breadcrumbSchema([['Overview', '/'], ['NBA Schedule', '/schedule/']]),
@@ -863,13 +870,14 @@ export function renderScheduleMarkdown() {
   ].join('\n');
 }
 
-export function renderMethodologyHtml() {
+export function renderMethodologyHtml(games = []) {
   return shell({
     title: 'How We Predict NBA Games & Matchup Methodology',
     desc: 'Learn how Pinoy Ball builds accurate 2026-2027 NBA predictions and betting matchup previews using team form, injury availability, pace and win probabilities.',
     active: 'Our methodology',
     canonicalPath: '/methodology/',
     ogType: 'article',
+    overallStats: computeArchiveStats(games),
     keywords: 'how to predict nba games, nba analysis predictions, nba betting tips and predictions, nba odds and predictions, nba point spread predictions, nba over under predictions, nba expert predictions, 2026-2027 nba predictions methodology',
     publishedAt: '2026-11-03T17:00:00+08:00',
     updatedAt: '2026-11-05T16:00:00+08:00',
@@ -1192,12 +1200,13 @@ export function renderMethodologyMarkdown() {
   ].join('\n');
 }
 
-export function renderAboutHtml() {
+export function renderAboutHtml(games = []) {
   return shell({
     title: 'About Our Independent NBA Predictions & Team',
     desc: 'Meet Pinoy Ball, an independent editorial NBA prediction publication built for Philippine basketball fans with transparent PHT schedules and records.',
     canonicalPath: '/about/',
     ogType: 'website',
+    overallStats: computeArchiveStats(games),
     schemaGraph: [
       breadcrumbSchema([['Overview', '/'], ['About Pinoy Ball', '/about/']]),
       {
@@ -1241,12 +1250,13 @@ export function renderAboutMarkdown() {
   ].join('\n');
 }
 
-export function renderContactHtml() {
+export function renderContactHtml(games = []) {
   return shell({
     title: 'Contact the Pinoy Ball NBA Editorial Desk',
     desc: 'Contact the Pinoy Ball editorial desk in Manila for NBA matchup corrections, schedule inquiries, methodology questions, or media and press requests.',
     canonicalPath: '/contact/',
     ogType: 'website',
+    overallStats: computeArchiveStats(games),
     schemaGraph: [
       breadcrumbSchema([['Overview', '/'], ['Contact', '/contact/']]),
       {
@@ -1293,12 +1303,13 @@ export function renderContactMarkdown() {
   ].join('\n');
 }
 
-export function renderPrivacyHtml() {
+export function renderPrivacyHtml(games = []) {
   return shell({
     title: 'Privacy Policy & Editorial Reader Standards',
     desc: 'Read the Pinoy Ball privacy policy, cookie and data protection practices, Philippine Data Privacy Act notice, and informational NBA editorial terms.',
     canonicalPath: '/privacy/',
     ogType: 'website',
+    overallStats: computeArchiveStats(games),
     schemaGraph: [
       breadcrumbSchema([['Overview', '/'], ['Privacy Policy', '/privacy/']]),
       {
@@ -1342,12 +1353,13 @@ export function renderPrivacyMarkdown() {
   ].join('\n');
 }
 
-export function renderNotFoundHtml() {
+export function renderNotFoundHtml(games = []) {
   return shell({
     title: 'Page not found',
     desc: 'This page could not be found.',
     canonicalPath: '/404.html',
     noindex: true,
+    overallStats: computeArchiveStats(games),
     body: '<div class="article"><h1>That page is off the court.</h1><p>The address may be incorrect or the matchup URL may have changed.</p><p><a href="/">Return to upcoming NBA predictions →</a> · <a href="/archive/">View results archive →</a></p></div>'
   });
 }
@@ -1389,6 +1401,7 @@ function renderSlateDayPage({games, targetDay, label, title, desc, canonicalPath
     desc,
     active: 'Today',
     canonicalPath,
+    overallStats: computeArchiveStats(games),
     keywords,
     schemaGraph: [
       breadcrumbSchema([['Overview', '/'], [label, canonicalPath]]),
@@ -1489,7 +1502,7 @@ export function renderTomorrowMarkdown(games, nowPht = new Date()) {
   ].join('\n');
 }
 
-export function renderStandingsHtml(standingsData = {ok: false, conferences: []}) {
+export function renderStandingsHtml(standingsData = {ok: false, conferences: []}, games = []) {
   const conferences = Array.isArray(standingsData?.conferences) ? standingsData.conferences : [];
   const confSections = conferences.map(conf => {
     const confKey = conf.name.toLowerCase().includes('west') ? 'west' : 'east';
@@ -1537,6 +1550,7 @@ export function renderStandingsHtml(standingsData = {ok: false, conferences: []}
     desc: 'Live 2026-2027 NBA standings for the Eastern and Western Conferences. Track team win-loss records, win streaks, last-10 form, and playoff seedings.',
     active: 'Standings',
     canonicalPath: '/standings/',
+    overallStats: computeArchiveStats(games),
     keywords: '2026-2027 nba standings, nba standings today, eastern conference standings, western conference standings, nba playoff picture philippines',
     schemaGraph: [
       breadcrumbSchema([['Overview', '/'], ['NBA Standings', '/standings/']]),
@@ -1612,6 +1626,7 @@ export function renderTeamsIndexHtml(games) {
     desc: 'Browse all 30 NBA teams on Pinoy Ball for 2026-2027 NBA matchup predictions, Philippine Standard Time (PHT) schedules, and team-by-team pick records.',
     active: 'Teams',
     canonicalPath: '/teams/',
+    overallStats: computeArchiveStats(games),
     keywords: 'nba teams predictions, all 30 nba teams schedule pht, lakers predictions, warriors predictions, celtics predictions, pinoy ball nba teams',
     schemaGraph: [
       breadcrumbSchema([['Overview', '/'], ['NBA Teams', '/teams/']]),
@@ -1686,6 +1701,7 @@ export function renderTeamHubHtml(team, games) {
     desc,
     active: 'Teams',
     canonicalPath,
+    overallStats: computeArchiveStats(games),
     ogImage: `${siteMeta.url}/api/og?team=${encodeURIComponent(team.slug)}`,
     ogImageAlt: `${team.name} 2026-27 NBA Predictions & PHT Schedule | Pinoy Ball`,
     keywords: `${team.name.toLowerCase()} prediction, ${team.shortSlug} nba predictions today, ${team.name.toLowerCase()} next game philippine time, ${team.abbr.toLowerCase()} nba picks, pinoy ball ${team.shortSlug}`,

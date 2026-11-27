@@ -92,10 +92,15 @@ export async function GET(request) {
       });
     }
 
+    const nowPht = new Date();
+    const games = hasDatabaseUrl()
+      ? await listPredictions({includeDrafts: false})
+      : staticGames.filter(g => g.status !== 'draft');
+
     if (route === 'methodology') {
       return pageResponse({
         wantMd,
-        htmlFn: () => renderMethodologyHtml(),
+        htmlFn: () => renderMethodologyHtml(games),
         mdFn: () => renderMethodologyMarkdown()
       });
     }
@@ -103,7 +108,7 @@ export async function GET(request) {
     if (route === 'about') {
       return pageResponse({
         wantMd,
-        htmlFn: () => renderAboutHtml(),
+        htmlFn: () => renderAboutHtml(games),
         mdFn: () => renderAboutMarkdown()
       });
     }
@@ -111,7 +116,7 @@ export async function GET(request) {
     if (route === 'contact') {
       return pageResponse({
         wantMd,
-        htmlFn: () => renderContactHtml(),
+        htmlFn: () => renderContactHtml(games),
         mdFn: () => renderContactMarkdown()
       });
     }
@@ -119,17 +124,15 @@ export async function GET(request) {
     if (route === 'privacy') {
       return pageResponse({
         wantMd,
-        htmlFn: () => renderPrivacyHtml(),
+        htmlFn: () => renderPrivacyHtml(games),
         mdFn: () => renderPrivacyMarkdown()
       });
     }
 
-    const nowPht = new Date();
-
     if (route === 'schedule') {
       return pageResponse({
         wantMd,
-        htmlFn: () => renderScheduleHtml(nbaSchedule, nowPht),
+        htmlFn: () => renderScheduleHtml(nbaSchedule, nowPht, games),
         mdFn: () => renderScheduleMarkdown()
       });
     }
@@ -138,7 +141,7 @@ export async function GET(request) {
       const standingsData = await fetchNbaStandings();
       return pageResponse({
         wantMd,
-        htmlFn: () => renderStandingsHtml(standingsData),
+        htmlFn: () => renderStandingsHtml(standingsData, games),
         mdFn: () => renderStandingsMarkdown(standingsData),
         cacheControl: STANDINGS_CACHE
       });
@@ -147,17 +150,13 @@ export async function GET(request) {
     if (route === 'not-found') {
       return pageResponse({
         wantMd,
-        htmlFn: () => renderNotFoundHtml(),
+        htmlFn: () => renderNotFoundHtml(games),
         mdFn: () => renderNotFoundMarkdown(reqPath),
         status: 404,
         indexable: false,
         cacheControl: 'no-store'
       });
     }
-
-    const games = hasDatabaseUrl()
-      ? await listPredictions({includeDrafts: false})
-      : staticGames.filter(g => g.status !== 'draft');
 
     if (route === 'home') {
       return pageResponse({

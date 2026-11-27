@@ -1,6 +1,6 @@
-import {mkdir, writeFile, copyFile, rm} from 'node:fs/promises';
-import {games as staticGames, nbaSchedule} from '../src/data.mjs';
-import {hasDatabaseUrl, ensureSchema, listPredictions, upsertPrediction} from '../src/db.mjs';
+import { mkdir, writeFile, copyFile, rm } from 'node:fs/promises';
+import { games as staticGames, nbaSchedule } from '../src/data.mjs';
+import { hasDatabaseUrl, ensureSchema, listPredictions, upsertPrediction } from '../src/db.mjs';
 import {NBA_TEAMS} from '../src/teams.mjs';
 import {INDEXNOW_KEY} from '../src/indexnow.mjs';
 import {
@@ -26,8 +26,8 @@ import {
   renderRobotsTxt
 } from '../src/render.mjs';
 
-await rm('dist', {recursive: true, force: true});
-await mkdir('dist', {recursive: true});
+await rm('dist', { recursive: true, force: true });
+await mkdir('dist', { recursive: true });
 
 let games = staticGames.filter(g => g.status !== 'draft');
 if (hasDatabaseUrl()) {
@@ -48,7 +48,7 @@ const isVercelBuild = process.env.VERCEL === '1';
 
 // Core static assets always emitted to dist/
 await writeFile('dist/schedule.json', JSON.stringify(nbaSchedule, null, 2), 'utf8');
-await mkdir('dist/assets', {recursive: true});
+await mkdir('dist/assets', { recursive: true });
 await copyFile('public/assets/pinoyball-logo.png', 'dist/assets/pinoyball-logo.png');
 for (const f of ['style.css', 'app.js', 'favicon.ico', 'favicon.png', 'apple-touch-icon.png']) {
   await copyFile(`public/${f}`, `dist/${f}`);
@@ -62,16 +62,16 @@ if (!isVercelBuild) {
   for (const [slugDir, html] of [
     ['today', renderTodayHtml(games, nowPht)],
     ['tomorrow', renderTomorrowHtml(games, nowPht)],
-    ['standings', renderStandingsHtml({ok: false, conferences: []})],
+    ['standings', renderStandingsHtml({ok: false, conferences: []}, games)],
     ['teams', renderTeamsIndexHtml(games)],
     ['archive', renderArchiveHtml(games)],
-    ['schedule', renderScheduleHtml(nbaSchedule, nowPht)],
-    ['methodology', renderMethodologyHtml()],
-    ['about', renderAboutHtml()],
-    ['contact', renderContactHtml()],
-    ['privacy', renderPrivacyHtml()]
+    ['schedule', renderScheduleHtml(nbaSchedule, nowPht, games)],
+    ['methodology', renderMethodologyHtml(games)],
+    ['about', renderAboutHtml(games)],
+    ['contact', renderContactHtml(games)],
+    ['privacy', renderPrivacyHtml(games)]
   ]) {
-    await mkdir(`dist/${slugDir}`, {recursive: true});
+    await mkdir(`dist/${slugDir}`, { recursive: true });
     await writeFile(`dist/${slugDir}/index.html`, html, 'utf8');
   }
 
@@ -83,7 +83,7 @@ if (!isVercelBuild) {
 
   for (const g of games) {
     const dir = `dist/predictions/${g.slug}`;
-    await mkdir(dir, {recursive: true});
+    await mkdir(dir, { recursive: true });
     await writeFile(`${dir}/index.html`, renderPredictionHtml(g, games), 'utf8');
     await writeFile(`${dir}/index.md`, renderPredictionMarkdown(g), 'utf8');
   }
